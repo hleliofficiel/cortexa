@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="260" viewBox="0 0 1040 260" role="img" aria-labelledby="title desc">
+  <title id="title">Cortexa</title><desc id="desc">A teal circuit motif and the Cortexa wordmark on a dark background.</desc>
+  <defs><linearGradient id="bg" x2="100%" y2="100%" gradientUnits="objectBoundingBox"><stop stop-color="#101a29"/><stop offset="1" stop-color="#162e42"/></linearGradient></defs>
+  <rect width="1040" height="260" rx="22" fill="url(#bg)"/>
+  <path d="M786 0v62l44 44h210M893 0v38l22 22h125M836 260v-52l51-51h153M975 260v-42l23-23h42" stroke="#30596a" stroke-width="2" fill="none"/>
+  <circle cx="830" cy="106" r="5" fill="#5ee6cf"/><circle cx="887" cy="157" r="5" fill="#5ee6cf"/><circle cx="915" cy="60" r="4" fill="#5ee6cf"/>
+  <rect x="62" y="58" width="144" height="144" rx="34" fill="#193c49" stroke="#457c82"/>
+  <path d="m159 92-48 0-24 38 24 38h48l12-18h-45l-12-20 12-20h45zm7 25 17 13-17 13h-26l-8-13 8-13z" fill="#77f0d7"/>
+  <text x="245" y="133" fill="#f5f9ff" font-size="77" font-weight="750" font-family="system-ui, sans-serif">Cortexa</text>
+  <text x="251" y="176" fill="#b6d5de" font-size="27" font-family="system-ui, sans-serif">Self-hosted AI. One wallet for chat and API.</text>
+</svg>
