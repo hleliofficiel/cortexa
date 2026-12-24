@@ -1,13 +1,29 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 cd -- "$root"
 trap 'echo "Install stopped at line $LINENO. It did not erase persistent volumes. Fix the reported error, then run install.sh again." >&2' ERR
 if [[ $EUID != 0 ]]; then echo 'Run as root: sudo ./install.sh DOMAIN ACME_EMAIL ADMIN_EMAIL' >&2; exit 1; fi
 if [[ ! -r /etc/os-release ]]; then echo 'This installer supports Ubuntu Server.' >&2; exit 1; fi
 . /etc/os-release
 case "${ID:-}:${VERSION_ID:-}" in ubuntu:22.04|ubuntu:24.04|ubuntu:26.04) ;; *) echo 'Use Ubuntu Server 22.04, 24.04 or 26.04 LTS.' >&2; exit 1;; esac
+if [[ ! $root =~ ^/[A-Za-z0-9/_.-]+$ ]]; then echo 'Install in a root-owned path without spaces, e.g. /opt/cortexa.' >&2; exit 1; fi
+p=$root
+while [[ $p != / ]]; do
+    mode=$(stat -c %a "$p")
+    if [[ $(stat -c %u "$p") != 0 ]] || (( (8#$mode & 0022) != 0 )); then
+        echo 'Clone Cortexa as root into /opt; the installer will not grant root execution to a writable directory.' >&2; exit 1
+    fi
+    p=$(dirname "$p")
+done
+source_paths=("$root/scripts" "$root/wallet" "$root/config" "$root/docker-compose.yml" "$root/.env.example")
+if [[ -e .env || -L .env ]]; then source_paths+=("$root/.env"); fi
+unsafe_source=$(find "${source_paths[@]}" \
+    \( -type l -o ! -user root -o -perm /022 \) -print -quit)
+if [[ -n $unsafe_source ]]; then
+    echo 'Cortexa deployment files must be owned by root and must not contain writable or symbolic-linked files.' >&2; exit 1
+fi
 if [[ $# == 0 && -f .env ]]; then
     domain=$(python3 scripts/settings.py get APP_DOMAIN)
     acme_email=$(python3 scripts/settings.py get ACME_EMAIL)
@@ -69,18 +85,6 @@ p.chmod(0o755)
 PY
 systemctl enable --now certbot.timer
 # Install the narrow local apply service. The web container never gets Docker or a host write mount.
-if [[ ! $root =~ ^/[A-Za-z0-9/_.-]+$ ]]; then echo 'Install in a root-owned path without spaces, e.g. /opt/cortexa.' >&2; exit 1; fi
-p=$root
-while [[ $p != / ]]; do
-    mode=$(stat -c %a "$p")
-    if [[ $(stat -c %u "$p") != 0 ]] || (( (8#$mode & 0022) != 0 )); then
-        echo 'Extract Cortexa as root in /opt/cortexa; the installer will not grant root execution to a writable directory.' >&2; exit 1
-    fi
-    p=$(dirname "$p")
-done
-if [[ -n $(find "$root/scripts" "$root/wallet" "$root/config" "$root/docker-compose.yml" "$root/.env" -type l -print -quit) || -n $(find "$root/scripts" "$root/wallet" "$root/config" "$root/docker-compose.yml" "$root/.env" \( ! -user root -o -perm /022 \) -print -quit) ]]; then
-    echo 'Cortexa source for the updater must be owned by root and must not contain writable or symbolic-linked files.' >&2; exit 1
-fi
 cat >/etc/systemd/system/cortexa-reconcile.service <<UNIT
 [Unit]
 Description=Apply validated Cortexa configuration changes

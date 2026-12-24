@@ -4,7 +4,7 @@ Thanks for taking time to improve Cortexa. Keep changes small, explain the user 
 
 ## Project status
 
-Cortexa is a staging candidate, not a production certification. The repository's README lists full container startup, public TLS and SSO, live provider billing, and restore as checks that still need staging verification. Do not use this project against production data or real users based only on the local test results.
+The repository's README lists full container startup, public TLS and SSO, live provider billing, and restore as checks that still need staging verification. Do not use this project against production data or real users based only on the local test results.
 
 ## Before you start
 

@@ -1,5 +1,18 @@
 # Ubuntu operations runbook
 
+## Install from Git
+
+On a dedicated Ubuntu Server host, follow the [DNS and firewall prerequisites](../README.md#install-on-ubuntu-server), then clone directly from GitHub. Use `sudo` for the clone so the files the installer relies on are root-owned.
+
+```bash
+cd /opt
+sudo git clone https://github.com/hleliofficiel/cortexa.git
+cd cortexa
+sudo ./install.sh ai.example.com tls@example.com admin@example.com
+```
+
+Use your own public domain and email addresses. If Git is missing, run `sudo apt-get update && sudo apt-get install -y git` first. For an exact v1.0.0 checkout, add `--branch v1.0.0` to `git clone`. Internet access is required to get packages, images and upstream build dependencies. If `.env` already exists and you're retrying the same install, run `sudo ./install.sh` with no arguments.
+
 ## Common checks
 
 - `sudo ./scripts/dc ps` shows service state. Investigate any unhealthy container before opening the site.

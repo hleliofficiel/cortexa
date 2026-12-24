@@ -1,14 +1,14 @@
-# Cortexa
+# Cortexa v1.0.0
 
 ![Cortexa: self-hosted AI, one wallet for chat and API](docs/cortexa-mark.svg)
 
-![Staging candidate](https://img.shields.io/badge/status-staging%20candidate-CA8329) ![Ubuntu Server](https://img.shields.io/badge/host-Ubuntu%20Server-E95420) ![LibreChat v0.8.9](https://img.shields.io/badge/LibreChat-v0.8.9-369F87) ![Native LibreChat Admin v1.1.0](https://img.shields.io/badge/LibreChat%20Admin-v1.1.0-3F7578) ![LiteLLM v1.115.0](https://img.shields.io/badge/LiteLLM-v1.115.0-5274C6) ![38 local tests passed](https://img.shields.io/badge/local%20tests-38%20passed-278461) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+![Cortexa v1.0.0](https://img.shields.io/badge/Cortexa-v1.0.0-168d82) ![Ubuntu Server](https://img.shields.io/badge/host-Ubuntu%20Server-E95420) ![LibreChat v0.8.9](https://img.shields.io/badge/LibreChat-v0.8.9-369F87) ![Native LibreChat Admin v1.1.0](https://img.shields.io/badge/LibreChat%20Admin-v1.1.0-3F7578) ![LiteLLM v1.115.0](https://img.shields.io/badge/LiteLLM-v1.115.0-5274C6) ![44 local tests passed](https://img.shields.io/badge/local%20tests-44%20passed-278461) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 **Run AI chat and an OpenAI-compatible API on your own Ubuntu server. Give each user one balance, whether they chat in the browser or call the API.**
 
 [Install](#install-on-ubuntu-server) · [Architecture](docs/ARCHITECTURE.md) · [API reference](docs/API.md) · [Operations](docs/OPERATIONS.md) · [License](LICENSE)
 
-> **Staging candidate, not a production certification.** The wallet tests, Compose validation, Nginx route checks and local UI previews ran. Full container startup, public TLS and SSO, live provider billing and restore still need staging verification.
+> **Before going live:** The wallet tests, Compose config and Nginx route checks, and local UI previews ran. Full container startup, public TLS and SSO, live provider billing, and backup restore still need verification on a staging host.
 
 ## What you get
 
@@ -40,16 +40,16 @@ Only Nginx publishes ports. Chat and external calls share the same ledger enforc
 
 - Dedicated Ubuntu 22.04, 24.04 or 26.04 LTS host with `sudo` (test on staging first); plan for 4 CPU cores, 8 GB RAM, and at least 30 GB free disk as a starting point, not a sizing guarantee. Docker pulls and the upstream admin build require internet access.
 - Point DNS A to the public IPv4 address. Add AAAA only if public IPv6 reaches this host. Open inbound TCP 80 and 443 in your host/cloud firewall, keep SSH limited to your own administration route, and ensure no existing service owns ports 80/443. Start with clean DNS and no intermediary proxy that interferes with ACME.
-- Unzip the artifact into a private, persistent directory (for example `/opt/cortexa`), or transfer the extracted directory securely. Avoid a path shared with an existing unrelated Compose project. Do not run this installer over an existing unrelated host deployment or run `docker compose down -v` against live data.
+- If Git is missing, run `sudo apt-get update && sudo apt-get install -y git`. Clone as root into a new directory under `/opt` so the deployment files are root-owned. Do not reuse a directory from another Compose project or run `docker compose down -v` against live data.
 
 ```bash
-sudo unzip /path/to/cortexa.zip -d /opt
-cd /opt/cortexa
-sudo chmod +x install.sh scripts/*
+cd /opt
+sudo git clone https://github.com/hleliofficiel/cortexa.git
+cd cortexa
 sudo ./install.sh ai.example.com tls@example.com admin@example.com
 ```
 
-From a Git clone, enter the cloned directory instead of unzipping an archive, then run the same installer.
+Replace the example domain and both email addresses with your own. No ZIP download or `chmod` step is needed. To pin this exact release instead of cloning the default branch, use `sudo git clone --branch v1.0.0 https://github.com/hleliofficiel/cortexa.git`. The installer uses files in the checkout and fetches external runtime dependencies, including Ubuntu packages, Docker images and pinned upstream build sources.
 
 The installer generates a private `.env`, installs Docker Engine and Compose v2 where missing, installs Certbot, obtains the first certificate using webroot, starts the stack with health checks and installs a root-owned systemd timer that applies validated control-panel changes. Use a fresh root-owned project directory under `/opt`, never a deployment directory writable by unprivileged users. It does not change DNS, remove conflicting services, reset existing database volumes, or place secrets in logs by intent. An existing `.env` is preserved; rerun `sudo ./install.sh` without arguments. An existing certificate is reused as-is, and the installer's renewal hook reloads Nginx after successful renewal. For existing certificate lineages confirm `certbot certificates` and that renewal uses the correct webroot before relying on it.
 
@@ -106,12 +106,12 @@ For an upgrade, review the release notes, pin the vetted image tag **and digest*
 - The repository update checker passed six focused tests and a live read of the three upstream release endpoints. No images were pulled and no upgrade was deployed.
 
 - Docker Compose v5.8.1 `config --quiet` and parsed Compose topology, using generated disposable config and a synthetic provider value. Only `edge` had published ports. YAML/JSON parsing, shell syntax and Python compilation were also run.
-- Wallet tests: **38 passed** in the current suite, including tests on real local PostgreSQL 16.2 and an in-process simulated upstream. Tested behavior includes concurrent reservation and settlement, idempotency, verified rejection refunds, ambiguous/over-ceiling holds, UTC/budget limits, model restrictions, role and CSRF gates, and blocked revoked or disabled keys.
+- Local test suite: **44 passed**, including tests on real local PostgreSQL 16.2 and an in-process simulated upstream. Tested behavior includes concurrent reservation and settlement, idempotency, verified rejection refunds, ambiguous/over-ceiling holds, UTC/budget limits, model restrictions, role and CSRF gates, and blocked revoked or disabled keys.
 - The Nginx 1.30.9 binary from the pinned image accepted the config with local paths/ports and a disposable certificate. A local mock-upstream check passed 12 route/status cases, including redirects, ACME file routing, denied external Keycloak admin access and both guarded console prefixes. This is not public TLS issuance, WebSocket, Docker DNS, or real login validation.
 
 - Chromium on local fixture pages rendered the dark mobile account view and light admin screens, and verified the setup wizard could advance through six steps, present the confirmation page and navigate back. This did not submit a real host change.
 
-### Not yet executed
+### Still to verify on a staging host
 
 Full Docker Engine build and `up --wait`, DNS and a real Certbot journey, Keycloak email and OIDC end-to-end, actual web chat and both upstream admin UI sessions, real provider metering, restore, and a production security/performance review. Features intentionally outside this build: automated card payments/top-ups, taxes/invoices, image/audio/tools/RAG/embeddings, true token streaming, high availability, and automated cross-application historical deletion. Text chat emits SSE after billing settles. Provider and model setup is editable in Cortexa. Browser-driven host reconciliation and certificate rotation also need staging validation.
 
