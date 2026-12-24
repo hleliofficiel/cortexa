@@ -2,7 +2,7 @@
 
 ![Cortexa: self-hosted AI, one wallet for chat and API](docs/cortexa-mark.svg)
 
-![Staging candidate](https://img.shields.io/badge/status-staging%20candidate-CA8329) ![Ubuntu Server](https://img.shields.io/badge/host-Ubuntu%20Server-E95420) ![LibreChat v0.8.9](https://img.shields.io/badge/LibreChat-v0.8.9-369F87) ![Native LibreChat Admin v1.1.0](https://img.shields.io/badge/LibreChat%20Admin-v1.1.0-3F7578) ![LiteLLM v1.115.0](https://img.shields.io/badge/LiteLLM-v1.115.0-5274C6) ![38 local tests passed](https://img.shields.io/badge/local%20tests-38%20passed-278461) ![Proprietary original code](https://img.shields.io/badge/original%20code-proprietary-523A77)
+![Staging candidate](https://img.shields.io/badge/status-staging%20candidate-CA8329) ![Ubuntu Server](https://img.shields.io/badge/host-Ubuntu%20Server-E95420) ![LibreChat v0.8.9](https://img.shields.io/badge/LibreChat-v0.8.9-369F87) ![Native LibreChat Admin v1.1.0](https://img.shields.io/badge/LibreChat%20Admin-v1.1.0-3F7578) ![LiteLLM v1.115.0](https://img.shields.io/badge/LiteLLM-v1.115.0-5274C6) ![38 local tests passed](https://img.shields.io/badge/local%20tests-38%20passed-278461) [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 **Run AI chat and an OpenAI-compatible API on your own Ubuntu server. Give each user one balance, whether they chat in the browser or call the API.**
 
@@ -132,12 +132,9 @@ export TEST_POSTGRES_DSN='postgresql://YOUR_TEST_ROLE:YOUR_TEST_PASSWORD@127.0.0
 - [LiteLLM v1.115.0](https://github.com/BerriAI/litellm/releases/tag/v1.115.0), [Docker quick start](https://docs.litellm.ai/docs/proxy/docker_quick_start), [root path](https://docs.litellm.ai/docs/proxy/custom_root_ui), [virtual keys](https://docs.litellm.ai/docs/proxy/virtual_keys), and [response cost headers](https://docs.litellm.ai/docs/proxy/response_headers).
 - [Keycloak 26.8.4](https://github.com/keycloak/keycloak/releases/tag/26.8.4), [reverse proxy routes](https://www.keycloak.org/server/reverseproxy), [realm import](https://www.keycloak.org/server/importExport), [Docker's Ubuntu installer guidance](https://docs.docker.com/engine/install/ubuntu/).
 
-## License and commercial distribution
+## License
 
-Cortexa’s original code uses a proprietary [notice](LICENSE); the applicable rights holder can issue commercial terms or relicense its own components later. Upstream components keep their own licenses, including LibreChat Admin’s AGPL license. Review the intended hosted or redistributed product with counsel, including provider terms and name clearance. See [third-party notices](THIRD_PARTY.md), [security policy](SECURITY.md), [changelog](CHANGELOG.md), and [roadmap](ROADMAP.md).
-
-Provider catalog references: [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide), [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models?authuser=2), [the pinned LiteLLM pricing/model map](https://raw.githubusercontent.com/BerriAI/litellm/v1.115.0/model_prices_and_context_window.json). Account availability and metering still need explicit provider checks.
-
+Cortexa's original code, configuration, documentation, and artwork are licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE). Third-party components keep their own licenses and notices; see [THIRD_PARTY.md](THIRD_PARTY.md).
 ## Acknowledgments
 
 Thank you to the [LibreChat](https://github.com/LibreChat-AI/LibreChat) team and contributors for building the chat experience, to the [LibreChat Admin Panel](https://github.com/LibreChat-AI/admin-panel) contributors for its native tools, and to the [LiteLLM](https://github.com/BerriAI/litellm) community for making many model providers accessible through one interface. Cortexa builds on your work.

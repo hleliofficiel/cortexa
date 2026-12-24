@@ -1,6 +1,6 @@
 # Cortexa security policy
 
-**Do not post credentials, customer records, exploit details, or payment data in a public issue.** Contact the repository owner through a private channel, or use the repository's private vulnerability reporting when the owner enables it. Include affected version, component, impact and safe reproduction notes that do not target someone else's deployment. Redact auth cookies, API keys and personal data.
+Use GitHub's private vulnerability reporting for this repository. Start from the [Security tab](https://github.com/hleliofficiel/cortexa/security) and use its private reporting flow. Do not send suspected vulnerabilities in public issues or pull requests. Include the affected version and component, impact, and safe reproduction notes. Redact auth cookies, API keys, and personal data.
 
 The initial release is a staging candidate. Do not run it as a public paid service before completing the staging checklist. Maintain host updates, admin MFA, a secret-rotation plan, a verified restore, provider budgets and private logging. The web service has no Docker socket or root mount. Its admin-only setup queue is strictly validated again by a local root-owned worker; only trusted platform operators should receive this role. The two upstream admin interfaces are privileged surfaces with their own authentication requirements, not public APIs.
 

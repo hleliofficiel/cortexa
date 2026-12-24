@@ -1,6 +1,6 @@
 # Third-party components
 
-Cortexa's original files are subject to [LICENSE](LICENSE). This project invokes or pulls independent upstream projects; it does not bundle their container images, their source tree, or provider software in the source ZIP. Upstream rights and notices remain unchanged. Review the exact version's license and dependencies before redistribution, commercial hosting, or offering a modified product. This table or the proprietary project notice does not relicense an upstream component.
+Cortexa's original files are licensed under the Apache License, Version 2.0; see [LICENSE](LICENSE). The components below retain their own licenses and notices. This project invokes or pulls independent upstream projects; it does not bundle their container images, their source tree, or provider software in the source ZIP.
 
 | Component | License / terms to inspect |
 | --- | --- |
