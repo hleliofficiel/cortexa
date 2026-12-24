@@ -81,6 +81,12 @@ sudo ./scripts/smoke.sh
 - **Domain and ports:** The first public hostname is an installer input because a trusted certificate must exist before typing credentials in a browser. Use `/admin/setup/` to switch to another domain after pointing DNS here. The primary website remains on HTTPS 443 and uses port 80 for ACME. You can add an extra TLS entry port (1024–65535) that sends users to the canonical HTTPS URL. Cortexa does not change DNS records, cloud firewalls, or let the web app run arbitrary host commands.
 - **Unknown outcomes:** A timeout, missing cost, crash or above-hold result may make it unsafe to release a reservation. Use `/admin/` to reconcile old holds against the LiteLLM/provider billing evidence. An above-hold response is not returned to the user, and the wallet never charges more than it reserved. The provider may still have charged the operator. All operator adjustments and reconciliations should carry a reason.
 
+## Keep Cortexa current
+
+Run `./scripts/update.sh --check` from the repository to compare the checked-in versions with stable upstream releases. The Cortexa admin dashboard links to the upstream release notes. The check reports newer stable tags and never edits the installation. LibreChat v0.8.9 is an explicit staging pin: upstream marks it prerelease and does not currently return a stable release at its latest-release endpoint.
+
+For an upgrade, review the release notes, pin the vetted image tag **and digest** (or commit for LibreChat Admin), and run the staging checklist. After checking a recoverable backup and pausing traffic, run `sudo ./scripts/update.sh --backup-complete`. It pulls and applies the pins you staged, not floating tags. That is how a vetted update reaches the users on your Cortexa host. See the [operations guide](docs/OPERATIONS.md) for rollback and hold reconciliation.
+
 ## Staging checklist before accepting users
 
 1. Verify DNS, public HTTPS trust, the domain in certificate SANs, ACME renewal with `sudo certbot renew --dry-run`, and that `docker compose ps` shows only Nginx port bindings. Run `scripts/smoke.sh`. Test a real browser session for TLS redirects, provider callback URLs, Keycloak email verification and LiteLLM/LibreChat admin subpath asset loading. Confirm that a standard user cannot operate either admin UI.
@@ -97,6 +103,7 @@ sudo ./scripts/smoke.sh
 - `docs/`; `tests/`: trust/billing design, operations, API, and functional tests.
 
 ### Executed checks
+- The repository update checker passed six focused tests and a live read of the three upstream release endpoints. No images were pulled and no upgrade was deployed.
 
 - Docker Compose v5.8.1 `config --quiet` and parsed Compose topology, using generated disposable config and a synthetic provider value. Only `edge` had published ports. YAML/JSON parsing, shell syntax and Python compilation were also run.
 - Wallet tests: **38 passed** in the current suite, including tests on real local PostgreSQL 16.2 and an in-process simulated upstream. Tested behavior includes concurrent reservation and settlement, idempotency, verified rejection refunds, ambiguous/over-ceiling holds, UTC/budget limits, model restrictions, role and CSRF gates, and blocked revoked or disabled keys.
@@ -130,3 +137,7 @@ export TEST_POSTGRES_DSN='postgresql://YOUR_TEST_ROLE:YOUR_TEST_PASSWORD@127.0.0
 Cortexa’s original code uses a proprietary [notice](LICENSE); the applicable rights holder can issue commercial terms or relicense its own components later. Upstream components keep their own licenses, including LibreChat Admin’s AGPL license. Review the intended hosted or redistributed product with counsel, including provider terms and name clearance. See [third-party notices](THIRD_PARTY.md), [security policy](SECURITY.md), [changelog](CHANGELOG.md), and [roadmap](ROADMAP.md).
 
 Provider catalog references: [GPT-6 Luna](https://developers.openai.com/api/docs/models/gpt-6-luna), [Claude Haiku 5.5](https://platform.claude.com/docs/en/models/haiku-5-5/migration-guide), [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models?authuser=2), [the pinned LiteLLM pricing/model map](https://raw.githubusercontent.com/BerriAI/litellm/v1.115.0/model_prices_and_context_window.json). Account availability and metering still need explicit provider checks.
+
+## Acknowledgments
+
+Thank you to the [LibreChat](https://github.com/LibreChat-AI/LibreChat) team and contributors for building the chat experience, to the [LibreChat Admin Panel](https://github.com/LibreChat-AI/admin-panel) contributors for its native tools, and to the [LiteLLM](https://github.com/BerriAI/litellm) community for making many model providers accessible through one interface. Cortexa builds on your work.

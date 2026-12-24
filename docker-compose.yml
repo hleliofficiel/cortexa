@@ -195,6 +195,7 @@ services:
       start_period: 35s
       retries: 24
   native-admin:
+    # Native Admin release: v1.1.0
     build:
       context: https://github.com/LibreChat-AI/admin-panel.git#2d03f110bde2dd1d3bd6c38f4e5e06da912981c4
       args: {VITE_BASE_PATH: /admin/librechat}

@@ -45,3 +45,7 @@ Use request status and proxy call ID in the Wallet dashboard. `review` means the
 ## Control panel jobs
 
 A queued setup or identity change is processed by `cortexa-reconcile.timer`. Check its state with `sudo systemctl status cortexa-reconcile.timer` and `sudo journalctl -u cortexa-reconcile.service -n 80`. The job status is shown in the setup or admin page. Applying can restart affected services. If it fails, review the reported phase and verify domain/TLS and local app state before trying again. Domain changes require the new DNS to already route here; confirm port 80 is publicly reachable. A failed automatic rollback requires local operator repair. Never expose the Docker socket to “fix” the queue.
+
+### Upstream release check
+
+Run `./scripts/update.sh --check` from the repository. It queries only the official GitHub latest-release endpoints, ignores prerelease and draft data, and reports version differences without making changes. A missing endpoint is not permission to install a prerelease. A rate limit or network failure means the comparison is unavailable, not that no update exists. Operators must stage and approve new pins; live deployments never follow floating tags.
