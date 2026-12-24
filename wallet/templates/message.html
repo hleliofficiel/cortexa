@@ -1,0 +1,1 @@
+{% extends 'base.html' %}{% block title %}{{title}} · Cortexa{% endblock %}{% block content %}<section class="card alert"><h1>{{title}}</h1><p>{{message}}</p><a href="/account/">Account</a>{% if not g.user %} · <a href="/account/login?next=admin">Admin sign-in</a> · <a href="/account/login?next=setup">First-run setup sign-in</a>{% endif %}</section>{% endblock %}

@@ -1,0 +1,33 @@
+# hold_usd is a per-call reservation ceiling, not the eventual charge.
+# Defaults are conservative sample policy values, not a provider price quote.
+# A model is enabled only if this row is enabled AND its credential env var is nonempty.
+- alias: openai-luna
+  model: openai/gpt-6-luna
+  credential: OPENAI_API_KEY
+  enabled: true
+  hold_usd: '0.10'
+  markup_bps: 1500
+  max_input_bytes: 24000
+  max_output_tokens: 1200
+  token_field: max_completion_tokens
+  allow_zero_cost: false
+- alias: claude-haiku
+  model: anthropic/claude-haiku-5-5
+  credential: ANTHROPIC_API_KEY
+  enabled: true
+  hold_usd: '0.35'
+  markup_bps: 1500
+  max_input_bytes: 24000
+  max_output_tokens: 1200
+  token_field: max_tokens
+  allow_zero_cost: false
+- alias: gemini-flash
+  model: gemini/gemini-3.8-flash
+  credential: GEMINI_API_KEY
+  enabled: true
+  hold_usd: '0.25'
+  markup_bps: 1500
+  max_input_bytes: 24000
+  max_output_tokens: 1200
+  token_field: max_tokens
+  allow_zero_cost: false

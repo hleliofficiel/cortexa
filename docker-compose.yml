@@ -1,0 +1,251 @@
+name: ${COMPOSE_PROJECT_NAME:-cortexa}
+x-logs: &logs
+  driver: json-file
+  options: {max-size: '10m', max-file: '4'}
+services:
+  postgres:
+    image: postgres:16-bookworm@sha256:13549a9e842d6c688c77087e518976f54fa998fb961eeb642e9f86ff0af27caa
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_ROOT_PASSWORD:?run install.sh first}
+      POSTGRES_INITDB_ARGS: '--auth-host=scram-sha-256 --auth-local=peer'
+      WALLET_DB_PASSWORD: ${WALLET_DB_PASSWORD:?}
+      LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      TZ: UTC
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./config/pg-init.sh:/docker-entrypoint-initdb.d/10-apps.sh:ro
+    networks: [sqldb]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d postgres -h 127.0.0.1']
+      interval: 6s
+      timeout: 4s
+      retries: 20
+  mongo:
+    image: mongo:8.0.20@sha256:098862b1339f031900ca66cf8fef799e616d6324fa41b9a263f2ec899552c1ef
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?}
+      MONGO_INITDB_DATABASE: LibreChat
+      CHAT_DB_PASSWORD: ${CHAT_DB_PASSWORD:?}
+    volumes:
+      - mongodata:/data/db
+      - ./config/mongo-init.js:/docker-entrypoint-initdb.d/10-chat.js:ro
+    networks: [mongodb]
+    healthcheck:
+      test: [CMD-SHELL, 'mongosh --quiet --host 127.0.0.1 --username chat --password "$$CHAT_DB_PASSWORD" --authenticationDatabase LibreChat LibreChat --eval "quit(db.runCommand({ping:1}).ok===1?0:1)"']
+      interval: 12s
+      timeout: 8s
+      retries: 15
+  identity:
+    image: quay.io/keycloak/keycloak:26.8.4@sha256:192c3ba27992520cabb925a07e98ba025432051070ef10710be89c040ed6f303
+    restart: unless-stopped
+    command: [start, --import-realm]
+    logging: *logs
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/identity
+      KC_DB_USERNAME: identity
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?}
+      KC_BOOTSTRAP_ADMIN_USERNAME: kc-operator
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_PASSWORD:?}
+      KC_HOSTNAME: https://${APP_DOMAIN:?}/auth
+      KC_HTTP_RELATIVE_PATH: /auth
+      KC_HTTP_ENABLED: 'true'
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: 'true'
+      KC_HTTP_MANAGEMENT_RELATIVE_PATH: /
+    volumes:
+      - ./runtime/realm:/opt/keycloak/data/import:ro
+      - ./scripts/idp-container.sh:/opt/keycloak/cortexa-idp.sh:ro
+    networks: [identitynet, sqldb, egress_identity]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, bash, -ec, 'exec 3<>/dev/tcp/127.0.0.1/9000; printf "GET /health/ready HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n" >&3; read -r line <&3; [[ $$line == *" 200 "* ]]']
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 24
+  litellm:
+    image: ghcr.io/berriai/litellm:v1.115.0@sha256:985c86adab944dc7d8dc88ff8a1b8d325c221b196c965ab1747f29eb5a33fc07
+    restart: unless-stopped
+    logging: *logs
+    command: [--config, /app/wallet-proxy.yaml, --port, '4000', --num_workers, '1']
+    environment:
+      DATABASE_URL: postgresql://litellm:${LITELLM_DB_PASSWORD:?}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY:?}
+      SERVER_ROOT_PATH: /superadmin
+      PROXY_BASE_URL: https://${APP_DOMAIN:?}/superadmin
+      UI_USERNAME: proxy-operator
+      UI_PASSWORD: ${LITELLM_UI_PASSWORD:?}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      TZ: UTC
+    volumes:
+      - ./runtime/litellm.yaml:/app/wallet-proxy.yaml:ro
+    networks: [llmgateway, llmconsole, sqldb, egress_provider]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python3, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:4000/health/liveliness",timeout=4).read()']
+      interval: 12s
+      timeout: 6s
+      start_period: 90s
+      retries: 24
+  wallet:
+    build: {context: ./wallet}
+    restart: unless-stopped
+    logging: *logs
+    init: true
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+      PROXY_URL: http://litellm:4000
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?}
+      DATABASE_URL: postgresql://wallet:${WALLET_DB_PASSWORD:?}@postgres:5432/wallet
+      WALLET_POLICY: /app/wallet-policy.yaml
+      CONTROL_SECRET: ${CONTROL_SECRET:?}
+      CORTEXA_SETUP_VIEW: /app/setup-view.json
+      TOKEN_PEPPER: ${TOKEN_PEPPER:?}
+      FLASK_SECRET: ${FLASK_SECRET:?}
+      WALLET_OIDC_SECRET: ${WALLET_OIDC_SECRET:?}
+      INITIAL_CREDIT_USD: ${INITIAL_CREDIT_USD:-0}
+      DAILY_LIMIT_USD: ${DAILY_LIMIT_USD:-}
+      MONTHLY_LIMIT_USD: ${MONTHLY_LIMIT_USD:-}
+      TZ: UTC
+    volumes:
+      - ./runtime/wallet-policy.yaml:/app/wallet-policy.yaml:ro
+      - ./runtime/setup-view.json:/app/setup-view.json:ro
+    networks: [app, sqldb, llmgateway]
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:8080/ready",timeout=4).read()']
+      interval: 12s
+      timeout: 6s
+      start_period: 25s
+      retries: 12
+  chat:
+    image: registry.librechat.ai/librechat-ai/librechat:v0.8.9@sha256:4a3967a47031c1fdba8302a6a341be7671101e40b617f7934ba25aac69fcea2b
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      HOST: 0.0.0.0
+      PORT: '3080'
+      TRUST_PROXY: '1'
+      DOMAIN_CLIENT: https://${APP_DOMAIN:?}
+      DOMAIN_SERVER: https://${APP_DOMAIN:?}
+      APP_TITLE: Cortexa
+      MONGO_URI: mongodb://chat:${CHAT_DB_PASSWORD:?}@mongo:27017/LibreChat?authSource=LibreChat
+      CONFIG_PATH: /app/librechat.yaml
+      ADMIN_PANEL_URL: https://${APP_DOMAIN:?}/admin/librechat
+      ENDPOINTS: custom
+      SEARCH: 'false'
+      ALLOW_REGISTRATION: 'false'
+      ALLOW_EMAIL_LOGIN: 'false'
+      ALLOW_UNVERIFIED_EMAIL_LOGIN: 'false'
+      ALLOW_PASSWORD_RESET: 'false'
+      ALLOW_SOCIAL_LOGIN: 'true'
+      ALLOW_SOCIAL_REGISTRATION: 'true'
+      OPENID_CLIENT_ID: librechat
+      OPENID_CLIENT_SECRET: ${LIBRECHAT_OIDC_SECRET:?}
+      OPENID_ISSUER: https://${APP_DOMAIN:?}/auth/realms/ai
+      OPENID_CALLBACK_URL: /oauth/openid/callback
+      OPENID_SCOPE: openid profile email
+      OPENID_SESSION_SECRET: ${LIBRECHAT_OIDC_SESSION:?}
+      OPENID_USE_PKCE: 'true'
+      OPENID_BUTTON_LABEL: Continue with Cortexa
+      OPENID_ADMIN_ROLE: platform-admin
+      OPENID_ADMIN_ROLE_PARAMETER_PATH: wallet_roles
+      OPENID_ADMIN_ROLE_TOKEN_KIND: id
+      CREDS_KEY: ${CHAT_CREDS_KEY:?}
+      CREDS_IV: ${CHAT_CREDS_IV:?}
+      JWT_SECRET: ${CHAT_JWT_SECRET:?}
+      JWT_REFRESH_SECRET: ${CHAT_JWT_REFRESH:?}
+      DEBUG_LOGGING: 'false'
+      DEBUG_CONSOLE: 'false'
+      NO_INDEX: 'true'
+    volumes:
+      - ./runtime/librechat.yaml:/app/librechat.yaml:ro
+      - chatdata:/app/data
+      - uploads:/app/uploads
+      - chatimages:/app/client/public/images
+      - chatlogs:/app/logs
+    networks: [app, mongodb]
+    depends_on:
+      mongo: {condition: service_healthy}
+      edge: {condition: service_healthy}
+      identity: {condition: service_healthy}
+      wallet: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:3080/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 10s
+      timeout: 6s
+      start_period: 35s
+      retries: 24
+  native-admin:
+    build:
+      context: https://github.com/LibreChat-AI/admin-panel.git#2d03f110bde2dd1d3bd6c38f4e5e06da912981c4
+      args: {VITE_BASE_PATH: /admin/librechat}
+    restart: unless-stopped
+    logging: *logs
+    environment:
+      PORT: '3000'
+      SESSION_SECRET: ${NATIVE_ADMIN_SECRET:?}
+      API_SERVER_URL: http://chat:3080
+      VITE_API_BASE_URL: https://${APP_DOMAIN:?}
+      VITE_BASE_PATH: /admin/librechat
+      ADMIN_SSO_ONLY: 'true'
+      SESSION_COOKIE_SECURE: 'true'
+      ADMIN_PANEL_TRUSTED_ORIGINS: https://${APP_DOMAIN:?}
+    networks: [app]
+    depends_on:
+      chat: {condition: service_healthy}
+  edge:
+    image: nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+    restart: unless-stopped
+    logging: *logs
+    ports: ['80:80', '443:443']
+    volumes:
+      - ./runtime/site.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      - /var/lib/ai-platform-acme:/var/lib/ai-platform-acme:ro
+    networks:
+      app:
+        aliases: ['${APP_DOMAIN:?}']
+      identitynet: {}
+      llmconsole: {}
+      ingress: {}
+    healthcheck:
+      test: [CMD, wget, -qO-, 'http://127.0.0.1/edge-live']
+      interval: 8s
+      timeout: 4s
+      retries: 15
+volumes:
+  pgdata: {}
+  mongodata: {}
+  chatdata: {}
+  uploads: {}
+  chatimages: {}
+  chatlogs: {}
+networks:
+  app: {internal: true}
+  sqldb: {internal: true}
+  mongodb: {internal: true}
+  llmgateway: {internal: true}
+  llmconsole: {internal: true}
+  identitynet: {internal: true}
+  egress_identity: {}
+  egress_provider: {}
+  ingress: {}

@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+cd -- "$root"
+if [[ ! -f .env ]]; then echo 'Run install.sh to create the private .env first.' >&2; exit 1; fi
+# Compose gives exported shell vars precedence over .env. Remove values that could shadow this project.
+while IFS='=' read -r k _; do
+  [[ $k =~ ^[A-Z][A-Z0-9_]*$ ]] && unset "$k" || true
+done < .env
+unset COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_PROFILES DOCKER_HOST DOCKER_CONTEXT
+files=(-f "$root/docker-compose.yml")
+if [[ -f "$root/runtime/ports.yml" ]]; then files+=(-f "$root/runtime/ports.yml"); fi
+exec docker --context default compose --project-directory "$root" --env-file "$root/.env" "${files[@]}" "$@"

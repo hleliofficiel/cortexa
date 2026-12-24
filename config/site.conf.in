@@ -1,0 +1,112 @@
+# This template is rendered only after syntactic FQDN validation.
+map $http_upgrade $ws_connection { default upgrade; '' close; }
+map $request_uri $clean_path { ~^([^?]*) $1; default '/'; }
+log_format noquery '$remote_addr [$time_local] $request_method $clean_path $status $body_bytes_sent ${request_time}';
+limit_req_zone $binary_remote_addr zone=ai_public_api:10m rate=12r/s;
+limit_req_zone $binary_remote_addr zone=ai_idp:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=ai_portal:10m rate=8r/s;
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name @DOMAIN@;
+    access_log /var/log/nginx/access.log noquery;
+    location = /edge-live { access_log off; return 200 'ok'; }
+    location ^~ /.well-known/acme-challenge/ { root /var/lib/ai-platform-acme; try_files $uri =404; }
+    location / {return 308 https://@DOMAIN@$request_uri;}
+}
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    http2 on;
+    server_name @DOMAIN@;
+    ssl_certificate /etc/letsencrypt/live/@DOMAIN@/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/@DOMAIN@/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_session_tickets off;
+    access_log /var/log/nginx/access.log noquery;
+    error_log /var/log/nginx/error.log crit;
+    server_tokens off;
+    add_header Strict-Transport-Security 'max-age=15552000' always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy no-referrer always;
+    resolver 127.0.0.11 ipv6=off valid=20s;
+    resolver_timeout 3s;
+    if ($host != @DOMAIN@) { return 421; }
+    if ($http_host ~ ":(?!443$)[0-9]+$") { return 308 https://@DOMAIN@$request_uri; }
+    set $chat chat:3080;
+    set $wallet wallet:8080;
+    set $native_admin native-admin:3000;
+    set $identity identity:8080;
+    set $litellm litellm:4000;
+    client_max_body_size 512k;
+    client_body_timeout 15s;
+    send_timeout 135s;
+    proxy_http_version 1.1;
+    proxy_buffering off;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 135s;
+    proxy_next_upstream off;
+    limit_req_status 429;
+    proxy_set_header Host @DOMAIN@;
+    proxy_set_header X-Forwarded-Host @DOMAIN@;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-Port 443;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Prefix '';
+    proxy_set_header Forwarded '';
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $ws_connection;
+
+    location = /account { return 308 /account/; }
+    location ^~ /account/ {
+        limit_req zone=ai_portal burst=18 nodelay;
+        proxy_pass http://$wallet;
+    }
+    location = /admin { return 308 /admin/; }
+    location = /admin/librechat { return 308 /admin/librechat/; }
+    location ^~ /admin/librechat/ {
+        auth_request /_edge_authorize;
+        error_page 401 = @operator_login;
+        proxy_pass http://$native_admin;
+    }
+    location ^~ /admin/ {
+        limit_req zone=ai_portal burst=24 nodelay;
+        proxy_pass http://$wallet;
+    }
+    location ^~ /v1/ {
+        limit_req zone=ai_public_api burst=20 nodelay;
+        proxy_pass http://$wallet;
+    }
+    location = /superadmin { return 308 /superadmin/; }
+    location = /superadmin/ { return 302 /superadmin/ui/; }
+    location ^~ /superadmin/ {
+        auth_request /_edge_authorize;
+        error_page 401 = @operator_login;
+        proxy_pass http://$litellm;
+        # LiteLLM UI uses browser cookies. Keep them scoped to its namespace.
+        proxy_cookie_path ~^/$ /superadmin/;
+    }
+    location = /_edge_authorize {
+        internal;
+        proxy_method GET;
+        proxy_pass http://$wallet/edge-auth;
+        proxy_pass_request_body off;
+        proxy_set_header Content-Length '';
+        proxy_set_header Host @DOMAIN@;
+        proxy_set_header Cookie $http_cookie;
+    }
+    location @operator_login { return 302 /account/login?next=admin; }
+    # Only the public application realm's OIDC and browser resources are routed.
+    location ^~ /auth/realms/ai/ {
+        limit_req zone=ai_idp burst=25 nodelay;
+        proxy_pass http://$identity;
+    }
+    location ^~ /auth/resources/ {
+        proxy_pass http://$identity;
+    }
+    location ^~ /auth/ { return 404; }
+    location / {
+        proxy_pass http://$chat;
+    }
+}
